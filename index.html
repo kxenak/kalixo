@@ -1,0 +1,2018 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>OBLIVION ORACLE — the role you must never play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,500&family=Inter:wght@300;400;500;600&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --ink: #fbf6e6;
+    --ink-dim: rgba(251,246,230,0.88);
+    --ink-faint: rgba(251,246,230,0.55);
+    --bg: #050309;
+    --accent: #ffc888;
+    --rune: #cdbcff;
+    --bad: #ff7a96;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    background: #000;
+    color: var(--ink);
+    font-family: 'Inter', system-ui, sans-serif;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    cursor: crosshair;
+  }
+  #canvas {
+    position: fixed; inset: 0;
+    width: 100vw; height: 100vh;
+    z-index: 0;
+    display: block;
+  }
+  #vignette {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 2;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.55) 80%, #000 100%);
+    mix-blend-mode: multiply;
+  }
+  #grain {
+    position: fixed; inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.08;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>");
+    mix-blend-mode: overlay;
+  }
+  #ui {
+    position: fixed; inset: 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(20px, 4vw, 60px);
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22,1,0.36,1);
+    pointer-events: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  /* every text element gets a heavy dark halo — no card, text floats on cosmos */
+  .screen, .corner {
+    text-shadow:
+      0 0 24px rgba(0,0,0,1),
+      0 0 14px rgba(0,0,0,1),
+      0 2px 4px rgba(0,0,0,1);
+  }
+  /* invisible wrapper — keeps layout but adds NO visual backdrop */
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-width: min(900px, 92vw);
+    width: 100%;
+    position: relative;
+  }
+  .screen.active { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+  /* TITLE SCREEN */
+  #screen-title .eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.42em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    margin-bottom: 22px;
+    text-align: center;
+  }
+  #screen-title h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 400;
+    font-size: clamp(44px, 8.5vw, 128px);
+    line-height: 0.88;
+    letter-spacing: -0.02em;
+    text-align: center;
+    margin: 0;
+    text-shadow: 0 0 24px rgba(255, 184, 107, 0.18);
+  }
+  #screen-title h1 em {
+    font-style: italic;
+    color: var(--accent);
+    font-weight: 300;
+  }
+  #screen-title .tagline {
+    margin-top: 24px;
+    max-width: 640px;
+    text-align: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(16px, 1.6vw, 22px);
+    color: #fff8e7;
+    opacity: 0.96;
+    line-height: 1.55;
+  }
+  #screen-title .warning {
+    margin-top: 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--bad);
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  .glyph-row {
+    margin-top: 36px;
+    display: flex;
+    gap: 28px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 28px;
+    color: var(--rune);
+    opacity: 0.6;
+  }
+  .glyph-row span {
+    display: inline-block;
+    animation: float 5s ease-in-out infinite;
+  }
+  .glyph-row span:nth-child(2) { animation-delay: 0.4s; }
+  .glyph-row span:nth-child(3) { animation-delay: 0.8s; }
+  .glyph-row span:nth-child(4) { animation-delay: 1.2s; }
+  .glyph-row span:nth-child(5) { animation-delay: 1.6s; }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); opacity: 0.4; }
+    50% { transform: translateY(-6px); opacity: 0.9; }
+  }
+
+  .btn {
+    margin-top: 32px;
+    background: transparent;
+    border: 1px solid var(--ink-faint);
+    color: var(--ink);
+    padding: 14px 38px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.35em;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.6s cubic-bezier(0.22,1,0.36,1);
+    overflow: hidden;
+  }
+  .btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,184,107,0.15), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.8s ease;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    letter-spacing: 0.45em;
+    box-shadow: 0 0 30px rgba(255,184,107,0.2), inset 0 0 30px rgba(255,184,107,0.05);
+  }
+  .btn:hover::before { transform: translateX(100%); }
+  .btn:active { transform: scale(0.98); }
+  #btn-begin {
+    animation: btn-breathe 2.6s ease-in-out infinite;
+    border-color: rgba(255,184,107,0.6);
+    color: var(--accent);
+  }
+  @keyframes btn-breathe {
+    0%, 100% { box-shadow: 0 0 0px rgba(255,184,107,0.0), inset 0 0 0px rgba(255,184,107,0.0); }
+    50%      { box-shadow: 0 0 28px rgba(255,184,107,0.35), inset 0 0 18px rgba(255,184,107,0.08); }
+  }
+
+  /* QUESTION SCREEN */
+  #screen-question {
+    justify-content: space-between;
+  }
+  .q-header {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--ink-dim);
+    text-transform: uppercase;
+    padding-top: 8px;
+  }
+  .q-progress {
+    display: flex;
+    gap: 8px;
+  }
+  .q-dot {
+    width: 22px;
+    height: 1px;
+    background: var(--ink-faint);
+    transition: background 0.5s ease, box-shadow 0.5s ease;
+  }
+  .q-dot.done { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .q-dot.current {
+    background: var(--ink);
+    box-shadow: 0 0 8px var(--ink);
+    animation: blink 1.4s ease-in-out infinite;
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .q-body {
+    max-width: 880px;
+    width: 100%;
+    text-align: center;
+  }
+  .q-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 500;
+    font-size: clamp(24px, 3.4vw, 44px);
+    line-height: 1.22;
+    margin: 18px auto 32px;
+    text-align: center;
+    text-wrap: balance;
+    color: #fff8e7;
+    background: rgba(6,3,16,0.58);
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+    border: 1px solid rgba(251,246,230,0.16);
+    padding: 22px 28px;
+    max-width: 820px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  .q-text em {
+    font-style: italic;
+    color: var(--accent);
+  }
+  .q-options {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    max-width: 760px;
+    margin: 0 auto;
+  }
+  .q-opt {
+    background: rgba(6,3,16,0.62);
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+    border: 1px solid rgba(251,246,230,0.20);
+    color: var(--ink);
+    padding: 18px 26px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(16px, 1.5vw, 20px);
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.45s cubic-bezier(0.22,1,0.36,1);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+  }
+  .q-opt::before {
+    content: attr(data-letter);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    opacity: 0.5;
+    margin-right: 18px;
+    transition: opacity 0.4s ease;
+  }
+  .q-opt:hover {
+    border-color: var(--ink);
+    background: rgba(243,238,222,0.05);
+    transform: translateX(6px);
+  }
+  .q-opt:hover::before { opacity: 1; }
+  .q-opt.chosen {
+    border-color: var(--accent);
+    background: rgba(255,184,107,0.08);
+    box-shadow: 0 0 20px rgba(255,184,107,0.2), inset 0 0 20px rgba(255,184,107,0.04);
+  }
+  .q-foot {
+    width: 100%;
+    max-width: 900px;
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.4em;
+    color: var(--ink-faint);
+    text-transform: uppercase;
+    padding-bottom: 8px;
+  }
+
+  /* RESULT SCREEN */
+  #screen-result {
+    overflow-y: auto;
+  }
+  .r-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.45em;
+    color: var(--bad);
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    animation: blink 2.2s ease-in-out infinite;
+  }
+  .r-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 500;
+    font-style: italic;
+    font-size: clamp(34px, 5.4vw, 80px);
+    line-height: 1.05;
+    text-align: center;
+    margin: 0 auto;
+    max-width: 1000px;
+    color: #fff8e7;
+    background: rgba(6,3,16,0.65);
+    backdrop-filter: blur(16px) saturate(130%);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    border: 1px solid rgba(255,184,107,0.32);
+    padding: 26px 36px;
+    box-shadow: 0 14px 50px rgba(0,0,0,0.5), inset 0 0 60px rgba(255,184,107,0.06);
+  }
+  .r-divider {
+    width: 80px;
+    height: 1px;
+    margin: 40px auto;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .r-section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .r-prose, .r-demise, .r-unmaking {
+    background: rgba(6,3,16,0.6);
+    backdrop-filter: blur(14px) saturate(125%);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+    border: 1px solid rgba(251,246,230,0.14);
+    padding: 22px 30px;
+    margin: 0 auto 22px;
+    box-shadow: 0 10px 36px rgba(0,0,0,0.4);
+    text-wrap: balance;
+  }
+  .r-prose {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(17px, 1.7vw, 21px);
+    line-height: 1.6;
+    text-align: center;
+    max-width: 760px;
+    color: #fff8e7;
+  }
+  .r-prose em { color: var(--rune); font-style: italic; }
+  .r-demise {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: clamp(18px, 1.9vw, 24px);
+    line-height: 1.55;
+    text-align: center;
+    max-width: 800px;
+    color: #ffd9b3;
+    border-color: rgba(255,184,107,0.22);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.45), inset 0 0 40px rgba(255,184,107,0.05);
+  }
+  .r-unmaking {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-weight: 500;
+    font-size: clamp(18px, 1.95vw, 26px);
+    line-height: 1.55;
+    text-align: center;
+    max-width: 820px;
+    color: #f3d4ff;
+    border-color: rgba(185,166,255,0.30);
+    box-shadow: 0 12px 50px rgba(0,0,0,0.55), inset 0 0 50px rgba(185,166,255,0.06);
+    margin-bottom: 38px;
+  }
+  .r-unmaking em { color: var(--bad); font-style: normal; }
+  .r-unmaking strong { color: #fff; font-weight: 500; letter-spacing: 0.02em; }
+  .r-traits {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 12px 0 36px;
+  }
+  .r-trait {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 80px;
+  }
+  .r-trait-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--ink-dim);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .r-trait-bar {
+    width: 90px;
+    height: 2px;
+    background: var(--ink-faint);
+    overflow: hidden;
+  }
+  .r-trait-fill {
+    height: 100%;
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    transition: width 1.4s cubic-bezier(0.22,1,0.36,1);
+    width: 0;
+  }
+  .r-actions {
+    display: flex;
+    gap: 16px;
+    margin-top: 8px;
+  }
+  .corner {
+    position: fixed;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--ink-faint);
+    text-transform: uppercase;
+    z-index: 5;
+    pointer-events: none;
+  }
+  .corner.tl { top: 22px; left: 26px; }
+  .corner.tr { top: 22px; right: 26px; }
+  .corner.bl { bottom: 22px; left: 26px; }
+  .corner.br { bottom: 22px; right: 26px; }
+  .corner em { color: var(--accent); font-style: normal; }
+
+  /* layout helpers */
+  .stack { display: flex; flex-direction: column; align-items: center; }
+
+  @media (max-width: 640px) {
+    .corner { display: none; }
+    .q-text { margin-bottom: 32px; }
+    .q-opt { padding: 14px 18px; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <div id="vignette"></div>
+  <div id="grain"></div>
+
+  <div class="corner tl">Oblivion Oracle <em>///</em> v.0.1</div>
+  <div class="corner tr" id="hud-coords">∴ unknown / unknown</div>
+  <div class="corner bl">Calibrating <em>aether</em></div>
+  <div class="corner br">Do not finish alone</div>
+
+  <div id="ui">
+    <!-- TITLE -->
+    <section class="screen active" id="screen-title">
+      <div class="card">
+        <div class="eyebrow">∴  a psychoanalysis  ∴</div>
+        <h1>Oblivion<br/><em>Oracle</em></h1>
+        <p class="tagline">
+          Answer ten questions, honestly, and the entity behind this glass will name
+          the one imaginary character you must <em>never</em> play in this life — for if
+          you do, you will face a demise unlike any rehearsed in our small universe.
+        </p>
+        <p class="warning">⚠ the oracle remembers its answers</p>
+        <div class="glyph-row">
+          <span>☌</span><span>♆</span><span>⚸</span><span>☿</span><span>✶</span>
+        </div>
+        <button class="btn" id="btn-begin">∴ Open the Eye</button>
+      </div>
+    </section>
+
+    <!-- QUESTION -->
+    <section class="screen" id="screen-question">
+      <div class="card">
+        <div class="q-header">
+          <span id="q-count">Question 01 / 10</span>
+          <div class="q-progress" id="q-progress"></div>
+        </div>
+        <div class="q-body">
+          <h2 class="q-text" id="q-text"></h2>
+          <div class="q-options" id="q-options"></div>
+        </div>
+        <div class="q-foot">The oracle is listening · do not lie · it can taste lies</div>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section class="screen" id="screen-result">
+      <div class="card">
+        <div class="r-eyebrow" id="r-eyebrow">⚠ Forbidden Role Identified ⚠</div>
+        <h2 class="r-title" id="r-title"></h2>
+        <div class="r-divider"></div>
+        <div class="r-section-label">The Reading</div>
+        <p class="r-prose" id="r-prose"></p>
+        <div class="r-section-label" style="margin-top:14px;">Out-of-this-world Demise</div>
+        <p class="r-demise" id="r-demise"></p>
+        <div class="r-section-label" style="margin-top:14px;">Of <em style="font-style:italic;color:var(--bad);">you</em>, yourself · the disintegration</div>
+        <p class="r-unmaking" id="r-unmaking"></p>
+        <div class="r-traits" id="r-traits"></div>
+        <div class="r-actions">
+          <button class="btn" id="btn-again">∴ Divine Again</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FilmPass } from 'three/addons/postprocessing/FilmPass.js';
+import { RGBShiftShader } from 'three/addons/shaders/RGBShiftShader.js';
+
+// =============================================================
+//  DATA — questions, archetypes
+// =============================================================
+const TRAITS = ['HUBRIS','VOID','FLESH','TIME','ECHO'];
+const TRAIT_DESC = {
+  HUBRIS: 'forbidden curiosity',
+  VOID:   'comfort with absence',
+  FLESH:  'attachment to body',
+  TIME:   'obsession with permanence',
+  ECHO:   'need to be witnessed'
+};
+
+// each option: text + scoring [primaryTrait+2, secondaryTrait+1]
+const QUESTIONS = [
+  {
+    q: 'You find a door in your home you have <em>never</em> seen before. It is humming.',
+    o: [
+      { t: 'I press my ear to it until the humming stops.', s: ['VOID','HUBRIS'] },
+      { t: 'I photograph it from every angle before deciding anything.', s: ['TIME','ECHO'] },
+      { t: 'I sleep against it and let it dream into me.', s: ['FLESH','VOID'] },
+      { t: 'I knock. Politely. Three times.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'Your name is being mispronounced in another room. <em>By whom?</em>',
+    o: [
+      { t: 'Someone I have not met yet.', s: ['TIME','HUBRIS'] },
+      { t: 'An older version of me, drunk.', s: ['FLESH','TIME'] },
+      { t: 'The room itself. The room is the speaker.', s: ['VOID','ECHO'] },
+      { t: 'I prefer not to know. I correct them anyway.', s: ['ECHO','FLESH'] },
+    ]
+  },
+  {
+    q: 'There is a final question that, if asked, ends the asker. <em>You —</em>',
+    o: [
+      { t: 'Already know it. I am rehearsing the pronunciation.', s: ['HUBRIS','ECHO'] },
+      { t: 'Suspect I am the answer to it.', s: ['VOID','TIME'] },
+      { t: 'Would whisper it to my reflection first, just once.', s: ['FLESH','HUBRIS'] },
+      { t: 'Would write it down and bury it in a relative’s garden.', s: ['TIME','VOID'] },
+    ]
+  },
+  {
+    q: 'Pick the most honest description of your inner life:',
+    o: [
+      { t: 'A museum nobody is allowed into. Including me.', s: ['TIME','VOID'] },
+      { t: 'A surgery that has not been allowed to end.', s: ['FLESH','HUBRIS'] },
+      { t: 'A small auditorium, perpetually, gently applauding.', s: ['ECHO','FLESH'] },
+      { t: 'An open field at the bottom of an ocean.', s: ['VOID','TIME'] },
+    ]
+  },
+  {
+    q: 'Something has been following you. It is —',
+    o: [
+      { t: 'Polite enough to wait at intersections.', s: ['ECHO','TIME'] },
+      { t: 'A version of me that took a different staircase, once.', s: ['VOID','HUBRIS'] },
+      { t: 'Hungry, in a way that frankly compliments me.', s: ['FLESH','HUBRIS'] },
+      { t: 'The exact shape of a sentence I almost said.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+  {
+    q: 'You are handed the key to a room nobody has ever opened. You —',
+    o: [
+      { t: 'Open it, alone, immediately, without telling anyone.', s: ['HUBRIS','VOID'] },
+      { t: 'Open it on camera. The camera is the point.', s: ['ECHO','HUBRIS'] },
+      { t: 'Press the key against my mouth and decide tomorrow.', s: ['FLESH','VOID'] },
+      { t: 'Make a copy first. Hide the original in my childhood.', s: ['TIME','FLESH'] },
+    ]
+  },
+  {
+    q: 'Your hands begin to write a letter you did not intend. <em>To whom?</em>',
+    o: [
+      { t: 'Whoever is reading this. They have always been reading.', s: ['ECHO','VOID'] },
+      { t: 'The version of me who does not write letters.', s: ['TIME','FLESH'] },
+      { t: 'Someone who answered me before I had asked.', s: ['HUBRIS','TIME'] },
+      { t: 'My future biographer. With detailed instructions.', s: ['ECHO','TIME'] },
+    ]
+  },
+  {
+    q: 'Pick the most unbearable thought:',
+    o: [
+      { t: 'Being entirely understood.', s: ['VOID','ECHO'] },
+      { t: 'Being forgotten <em>exactly</em> correctly.', s: ['TIME','ECHO'] },
+      { t: 'Being touched, slowly, by something that loves me.', s: ['FLESH','HUBRIS'] },
+      { t: 'Being right. Alone. Forever.', s: ['HUBRIS','VOID'] },
+    ]
+  },
+  {
+    q: 'A mirror in your house has begun showing a slightly different room. You —',
+    o: [
+      { t: 'Move into the mirror’s room, slowly, over weeks.', s: ['VOID','FLESH'] },
+      { t: 'Catalog every difference in a small black notebook.', s: ['TIME','HUBRIS'] },
+      { t: 'Invite a guest, to confirm that it is happening.', s: ['ECHO','FLESH'] },
+      { t: 'Speak to it. Ask what it wants. Negotiate.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'Your final act, you suspect, will be —',
+    o: [
+      { t: 'A sentence, delivered to no one in particular.', s: ['TIME','ECHO'] },
+      { t: 'A door, opened, then politely unopened.', s: ['HUBRIS','VOID'] },
+      { t: 'A breath held until it forgets it is a breath.', s: ['VOID','FLESH'] },
+      { t: 'A signature that completes a very long contract.', s: ['FLESH','TIME'] },
+    ]
+  },
+  {
+    q: 'Something is breathing, slowly, in the room you have not yet entered. You —',
+    o: [
+      { t: 'Stop entering rooms. Permanently. It is a small price.', s: ['VOID','TIME'] },
+      { t: 'Enter softly, with my own breath held to match the cadence.', s: ['FLESH','VOID'] },
+      { t: 'Greet it by name, before I see it, just to hear what name comes out.', s: ['HUBRIS','ECHO'] },
+      { t: 'Send a small fictional version of myself ahead, with instructions.', s: ['ECHO','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Your earliest memory has begun to revise itself, weekly. The latest revision —',
+    o: [
+      { t: 'Has me in a room with a window I do not recognise.', s: ['VOID','TIME'] },
+      { t: 'Replaces my mother with someone fluent in a language I do not speak.', s: ['TIME','HUBRIS'] },
+      { t: 'Has me being held by a body the right shape but the wrong temperature.', s: ['FLESH','VOID'] },
+      { t: 'Now ends mid-sentence. It used to end with sleep.', s: ['TIME','ECHO'] },
+    ]
+  },
+  {
+    q: 'A photograph of you, taken last Tuesday, shows you doing something you never did. What is it?',
+    o: [
+      { t: 'Looking directly at the camera, smiling, alone, in a room I do not own.', s: ['ECHO','TIME'] },
+      { t: 'Holding the photographer’s hand. The photographer was alone.', s: ['FLESH','ECHO'] },
+      { t: 'Walking out of the frame in a direction I do not understand.', s: ['VOID','TIME'] },
+      { t: 'Speaking, with my mouth slightly open, to no one in the room.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+  {
+    q: 'A child you have never met has begun saying your name in their sleep. You —',
+    o: [
+      { t: 'Drive to their town, alone, at night, to listen, just once, from the lawn.', s: ['HUBRIS','VOID'] },
+      { t: 'Send them, anonymously, a small parcel containing absolutely nothing.', s: ['ECHO','HUBRIS'] },
+      { t: 'Begin saying their name back, also in sleep, out of politeness.', s: ['FLESH','VOID'] },
+      { t: 'Forbid myself from ever learning the child’s name.', s: ['VOID','TIME'] },
+    ]
+  },
+  {
+    q: 'You are offered a single, perfect prophecy. The price is —',
+    o: [
+      { t: 'One memory of my choosing, deleted, gently, with my consent.', s: ['TIME','HUBRIS'] },
+      { t: 'The ability to mishear, ever again. I will be exact from now on.', s: ['ECHO','VOID'] },
+      { t: 'Three minutes of sleep, taken from a date already past.', s: ['TIME','FLESH'] },
+      { t: 'My name in one specific person’s mouth, forever.', s: ['ECHO','FLESH'] },
+    ]
+  },
+  {
+    q: 'Your reflection has been one second behind, for some weeks now. You —',
+    o: [
+      { t: 'Begin to slow down deliberately, to give it time to catch up.', s: ['FLESH','ECHO'] },
+      { t: 'Pretend, very rigorously, not to have noticed. Permanently.', s: ['VOID','HUBRIS'] },
+      { t: 'Conduct experiments. With mouth. With hands. With small knives.', s: ['HUBRIS','FLESH'] },
+      { t: 'Wait. I am very, very good at waiting.', s: ['TIME','VOID'] },
+    ]
+  },
+  {
+    q: 'The next sentence you speak aloud will be remembered, in full, forever, by something invisible. The sentence is —',
+    o: [
+      { t: 'An apology, in advance, to whoever inherits the memory.', s: ['ECHO','TIME'] },
+      { t: 'A grocery list. I refuse the ceremony.', s: ['VOID','FLESH'] },
+      { t: 'The name of someone I never quite stopped loving.', s: ['FLESH','TIME'] },
+      { t: 'A question. The same one I have been asking, in private, since childhood.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+  {
+    q: 'You wake to find a door has been added to your home in the night. It is —',
+    o: [
+      { t: 'Beautiful. Carved. Without a handle, anywhere, on either side.', s: ['HUBRIS','TIME'] },
+      { t: 'Locked from my side. The key inside the keyhole, on the wrong end.', s: ['HUBRIS','VOID'] },
+      { t: 'Already open, slightly. The wind from neither direction.', s: ['VOID','FLESH'] },
+      { t: 'Mine. Unmistakably mine. I have not yet built it.', s: ['TIME','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'A bird lands on your windowsill and refuses to leave. It is —',
+    o: [
+      { t: 'Not a bird. Not exactly. The wrong number of feathers, the right size.', s: ['VOID','HUBRIS'] },
+      { t: 'Patient in a way no living thing should be permitted to be.', s: ['TIME','VOID'] },
+      { t: 'Watching, very specifically, only my left hand.', s: ['FLESH','HUBRIS'] },
+      { t: 'Carrying, in its beak, the address of a house I once lived in but never owned.', s: ['TIME','ECHO'] },
+    ]
+  },
+  {
+    q: 'There is a stranger in every old photograph of you, slightly out of focus, slightly behind. They —',
+    o: [
+      { t: 'Have aged at the same rate I have, exactly.', s: ['TIME','VOID'] },
+      { t: 'Are smiling, always, very slightly, with their mouth closed.', s: ['ECHO','FLESH'] },
+      { t: 'Are someone I have not yet been introduced to but will be, on a Wednesday.', s: ['HUBRIS','TIME'] },
+      { t: 'Are me, somehow, on a Tuesday I do not remember.', s: ['VOID','TIME'] },
+    ]
+  },
+  {
+    q: 'An invitation, with your name correctly spelled, arrives for a wedding that has not happened. You —',
+    o: [
+      { t: 'Attend, in formal wear, in a field I will recognise when I get there.', s: ['HUBRIS','ECHO'] },
+      { t: 'Decline politely, then begin writing the bride a letter I cannot send.', s: ['ECHO','TIME'] },
+      { t: 'Burn the invitation. The smoke goes the wrong way and stays.', s: ['VOID','FLESH'] },
+      { t: 'Wait to be told, much later, in retrospect, whose wedding it was.', s: ['TIME','VOID'] },
+    ]
+  },
+  {
+    q: 'Pick the most dangerous gift you could be given:',
+    o: [
+      { t: 'A flawless map of a country that does not yet exist.', s: ['HUBRIS','TIME'] },
+      { t: 'A photograph of a room I have not seen but will live in.', s: ['TIME','VOID'] },
+      { t: 'A small, articulate puppet that resembles me exactly.', s: ['FLESH','ECHO'] },
+      { t: 'A name. Spoken once. The wrong syllable emphasised.', s: ['ECHO','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Your name, written backwards, has been showing up in places. You —',
+    o: [
+      { t: 'Compile a list. Cross-reference. Identify the underlying geometry.', s: ['TIME','HUBRIS'] },
+      { t: 'Begin signing things, occasionally, backwards. To meet it halfway.', s: ['FLESH','HUBRIS'] },
+      { t: 'Refuse to acknowledge the pattern out loud, to anyone, ever.', s: ['VOID','ECHO'] },
+      { t: 'Search for the person doing it. I suspect they are taller than me.', s: ['ECHO','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'You have begun finding small handwritten notes in your own handwriting that you do not remember writing. The most recent says —',
+    o: [
+      { t: '“Do not finish reading this.”', s: ['VOID','HUBRIS'] },
+      { t: 'A date. Three weeks from now. Underlined twice. No reason.', s: ['TIME','FLESH'] },
+      { t: 'The name of my first pet, misspelled the way I used to misspell it.', s: ['TIME','ECHO'] },
+      { t: '“You are doing very well. Keep going.”', s: ['ECHO','FLESH'] },
+    ]
+  },
+  {
+    q: 'Your shadow has begun arriving slightly before you do. You —',
+    o: [
+      { t: 'Wait for it at thresholds, like a polite host.', s: ['FLESH','VOID'] },
+      { t: 'Try to outrun it, briefly, in private, in carpeted rooms.', s: ['HUBRIS','FLESH'] },
+      { t: 'Question whether it was ever mine to begin with.', s: ['VOID','TIME'] },
+      { t: 'Speak to it. Once. In a tone I never use with people.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'A pattern in your wallpaper has been moving, very slowly, when you do not look. You —',
+    o: [
+      { t: 'Set up a camera. The camera, reviewed, shows me setting up the camera.', s: ['HUBRIS','TIME'] },
+      { t: 'Live with it. We have an understanding now.', s: ['FLESH','VOID'] },
+      { t: 'Wallpaper over it. The new wallpaper begins to do the same.', s: ['VOID','TIME'] },
+      { t: 'Sleep on the other side of the house, then move out, then return.', s: ['VOID','FLESH'] },
+    ]
+  },
+  {
+    q: 'If your life were a sentence, the punctuation at the end would be —',
+    o: [
+      { t: 'An ellipsis. Exactly three dots. Neatly placed.', s: ['TIME','VOID'] },
+      { t: 'A semicolon. Followed by another life. Connected.', s: ['FLESH','TIME'] },
+      { t: 'A question mark that someone else asks of you.', s: ['ECHO','HUBRIS'] },
+      { t: 'A period that is not yours.', s: ['VOID','ECHO'] },
+    ]
+  },
+  {
+    q: 'Pick the most appealing offer:',
+    o: [
+      { t: 'To remember, exactly, everything I have ever been told.', s: ['TIME','HUBRIS'] },
+      { t: 'To be witnessed, exactly once, by something that loves me without reason.', s: ['ECHO','FLESH'] },
+      { t: 'To know, in advance, the precise moment everything begins to taste different.', s: ['TIME','FLESH'] },
+      { t: 'To open one door and find the other side empty in a specific, named way.', s: ['HUBRIS','VOID'] },
+    ]
+  },
+  {
+    q: 'You hear, in the next room, your own laugh — but not on tape. You —',
+    o: [
+      { t: 'Laugh along, very softly, for camouflage.', s: ['FLESH','HUBRIS'] },
+      { t: 'Walk in. The room is empty. The laughter continues, in the room behind you now.', s: ['VOID','HUBRIS'] },
+      { t: 'Note the timestamp. There will be a pattern. There is always a pattern.', s: ['TIME','ECHO'] },
+      { t: 'Apologise, to no one in particular, for an old joke.', s: ['ECHO','TIME'] },
+    ]
+  },
+  {
+    q: 'The world ends, very politely, in a way that affects only you. The mechanism is —',
+    o: [
+      { t: 'A slow forgetting, by everyone, of one specific gesture I make with my hands.', s: ['ECHO','VOID'] },
+      { t: 'A door I have already opened, beginning to un-open.', s: ['HUBRIS','VOID'] },
+      { t: 'My name slowly losing one letter every birthday.', s: ['TIME','ECHO'] },
+      { t: 'A weather pattern, only over my house, that nobody else can describe.', s: ['VOID','FLESH'] },
+    ]
+  },
+  {
+    q: 'A small animal you have never seen before is sitting in your kitchen. It speaks. It says —',
+    o: [
+      { t: 'My middle name, perfectly, then nothing else, ever.', s: ['FLESH','ECHO'] },
+      { t: 'An apology, in a language I half-recognise.', s: ['HUBRIS','TIME'] },
+      { t: 'It does not so much speak as remember out loud.', s: ['VOID','HUBRIS'] },
+      { t: 'The first thing I ever said as a child. I had forgotten until now.', s: ['TIME','ECHO'] },
+    ]
+  },
+  {
+    q: 'You wake up fluent in a language nobody around you has ever spoken. You —',
+    o: [
+      { t: 'Begin writing letters in it, addressed correctly to no one.', s: ['ECHO','TIME'] },
+      { t: 'Refuse to use it, not even alone, not even in dreams.', s: ['VOID','HUBRIS'] },
+      { t: 'Find, eventually, that my dreams were always in it.', s: ['VOID','TIME'] },
+      { t: 'Search for the other speakers. I suspect they have been waiting.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'Pick the question you would never ask aloud, even alone:',
+    o: [
+      { t: 'Why does the room go quiet around me.', s: ['ECHO','VOID'] },
+      { t: 'Whose voice is it, exactly, when I think to myself.', s: ['HUBRIS','TIME'] },
+      { t: 'What is the smallest part of me that has not yet agreed to be here.', s: ['VOID','FLESH'] },
+      { t: 'Who, if anyone, would notice the substitution.', s: ['FLESH','ECHO'] },
+    ]
+  },
+  {
+    q: 'Your hands have begun, in idle moments, to fold into a shape you do not recognise. You —',
+    o: [
+      { t: 'Photograph the shape. Reverse-image search returns nothing. Then everything.', s: ['TIME','HUBRIS'] },
+      { t: 'Mirror it deliberately, in front of strangers, to see who flinches.', s: ['ECHO','HUBRIS'] },
+      { t: 'Try, slowly, to learn what the shape opens.', s: ['HUBRIS','FLESH'] },
+      { t: 'Stop using my hands for that gesture. Begin using my breath instead.', s: ['VOID','FLESH'] },
+    ]
+  },
+  {
+    q: 'There is a song you have been humming, in your sleep, that nobody recognises. It is —',
+    o: [
+      { t: 'From a film I have not yet seen but will.', s: ['TIME','HUBRIS'] },
+      { t: 'A lullaby my grandmother did not live long enough to teach me.', s: ['FLESH','TIME'] },
+      { t: 'The melody of a future apology.', s: ['ECHO','TIME'] },
+      { t: 'Three notes long. Played, somewhere, on a much larger instrument.', s: ['VOID','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'A door in your home now leads to a room your home does not contain. You —',
+    o: [
+      { t: 'Furnish it, slowly, with items that have always somehow been mine.', s: ['FLESH','TIME'] },
+      { t: 'Show one trusted friend. They never mention it again.', s: ['ECHO','VOID'] },
+      { t: 'Move my bed there. Sleep deeper than I ever have.', s: ['VOID','FLESH'] },
+      { t: 'Begin keeping a diary, in that room, for the eventual occupant.', s: ['TIME','ECHO'] },
+    ]
+  },
+  {
+    q: 'Pick the gentlest betrayal:',
+    o: [
+      { t: 'Being introduced as someone else, and being unable to correct it.', s: ['ECHO','VOID'] },
+      { t: 'Discovering, late, that everyone has been kind to me out of caution.', s: ['ECHO','FLESH'] },
+      { t: 'Realising my mother has been mispronouncing my name, on purpose, for years.', s: ['FLESH','TIME'] },
+      { t: 'Hearing, in a film, the line I have been about to say my whole life.', s: ['TIME','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Your bones have begun, very faintly, to hum. The hum is —',
+    o: [
+      { t: 'In tune with something I have not yet heard.', s: ['VOID','HUBRIS'] },
+      { t: 'Apologetic. Wordless. Specific to me, alone.', s: ['FLESH','ECHO'] },
+      { t: 'An answer to a question I asked aloud, once, as a child.', s: ['TIME','HUBRIS'] },
+      { t: 'Becoming a melody. I have not recognised it yet but I will.', s: ['TIME','FLESH'] },
+    ]
+  },
+  {
+    q: 'A clock in your home has begun running backwards, but only when you are asleep. You —',
+    o: [
+      { t: 'Time my sleep, very precisely, to its corrections.', s: ['TIME','FLESH'] },
+      { t: 'Wait, patiently, for the moment it tells the correct time.', s: ['TIME','VOID'] },
+      { t: 'Replace it. The replacement, too, runs backwards. So does the next.', s: ['VOID','TIME'] },
+      { t: 'Keep it. I have a feeling I will need it, eventually, set exactly so.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+  {
+    q: 'Pick the most haunted object:',
+    o: [
+      { t: 'A spoon used only once, by a guest, who has since died.', s: ['FLESH','TIME'] },
+      { t: 'A coat, in a closet, that is slightly warm — but only on the inside.', s: ['VOID','FLESH'] },
+      { t: 'A letter, addressed to me, written in handwriting that became mine, later.', s: ['TIME','ECHO'] },
+      { t: 'A glass, on a shelf, that none of us has touched but has fingerprints.', s: ['VOID','ECHO'] },
+    ]
+  },
+  {
+    q: 'There is a flavour, on the inside of your mouth, that you cannot place. It is —',
+    o: [
+      { t: 'A childhood meal I have not eaten in this lifetime.', s: ['FLESH','TIME'] },
+      { t: 'The taste of a sentence I almost said this morning.', s: ['HUBRIS','FLESH'] },
+      { t: 'Salt — but the salt of a sea I have never named.', s: ['VOID','FLESH'] },
+      { t: 'Iron. Always iron. Always by candlelight.', s: ['HUBRIS','VOID'] },
+    ]
+  },
+  {
+    q: 'Your final word, if you were given to choose, would be —',
+    o: [
+      { t: 'The name of someone who never knew I knew their name.', s: ['FLESH','ECHO'] },
+      { t: 'A breath taken in the wrong direction, so I might be misquoted.', s: ['VOID','HUBRIS'] },
+      { t: 'A small, unfinished joke.', s: ['ECHO','TIME'] },
+      { t: 'The same word my first word was. To close the loop politely.', s: ['TIME','VOID'] },
+    ]
+  },
+  {
+    q: 'Pick the most uninhabitable hour:',
+    o: [
+      { t: '3:33 a.m., in summer, with a thunderstorm a county away.', s: ['VOID','HUBRIS'] },
+      { t: 'The minute between a phone ringing and a phone being answered.', s: ['ECHO','FLESH'] },
+      { t: 'The hour my mother last named me, before I had a name.', s: ['TIME','FLESH'] },
+      { t: 'Any hour, on any day, that contains an apology I have rehearsed.', s: ['ECHO','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Something is knocking, gently, from inside one of your dreams. You —',
+    o: [
+      { t: 'Open it. The dream changes employers.', s: ['HUBRIS','ECHO'] },
+      { t: 'Stop dreaming. I have means.', s: ['VOID','TIME'] },
+      { t: 'Begin sleeping with company, to confirm. The company hears nothing.', s: ['FLESH','ECHO'] },
+      { t: 'Knock back. Politely. In the same rhythm.', s: ['HUBRIS','FLESH'] },
+    ]
+  },
+  {
+    q: 'A name has been following you in receipts, in subtitles, in mishearings. You —',
+    o: [
+      { t: 'Compile evidence. Map the locations. There is, eventually, a shape.', s: ['TIME','HUBRIS'] },
+      { t: 'Begin using the name as a password, then as a prayer.', s: ['FLESH','ECHO'] },
+      { t: 'Speak it once, into a mirror, on a date I will refuse to disclose.', s: ['HUBRIS','VOID'] },
+      { t: 'Ignore it. Some names exist to be ignored.', s: ['VOID','TIME'] },
+    ]
+  },
+  {
+    q: 'The most accurate description of your handwriting, today, would be:',
+    o: [
+      { t: 'Slowly becoming someone else’s.', s: ['VOID','TIME'] },
+      { t: 'A confession I have not yet read.', s: ['ECHO','HUBRIS'] },
+      { t: 'Inherited, from a relative I have not met.', s: ['TIME','FLESH'] },
+      { t: 'A small, careful map of something I have not yet seen.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+  {
+    q: 'Pick the most permanent thing about you:',
+    o: [
+      { t: 'A small fear I have never named aloud.', s: ['VOID','FLESH'] },
+      { t: 'The shape of how I hold things I do not want to drop.', s: ['FLESH','TIME'] },
+      { t: 'A sentence I am about to say, that I will say, again, forever.', s: ['ECHO','TIME'] },
+      { t: 'A door, somewhere inside me, that has not yet been opened.', s: ['HUBRIS','VOID'] },
+    ]
+  },
+  {
+    q: 'A figure has been standing across the street, at intervals, watching your house. You —',
+    o: [
+      { t: 'Wave. They never wave back. They are very polite.', s: ['ECHO','VOID'] },
+      { t: 'Begin standing across the street from somebody else’s house, on alternate nights.', s: ['FLESH','HUBRIS'] },
+      { t: 'Photograph them. The photograph develops as a corner of my own kitchen.', s: ['VOID','TIME'] },
+      { t: 'Invite them in. They do not come. The invitation does.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'You receive, in the post, a letter written entirely in your own future handwriting. The salutation reads —',
+    o: [
+      { t: '“You will already know.”', s: ['TIME','HUBRIS'] },
+      { t: '“I am sorry.” Twice. The second “sorry” underlined.', s: ['ECHO','FLESH'] },
+      { t: 'My full name, with the middle name spelled the way I never spell it but should.', s: ['FLESH','ECHO'] },
+      { t: 'Just my name. Just once. Like a question being asked to a closed room.', s: ['VOID','ECHO'] },
+    ]
+  },
+  {
+    q: 'A mirror, in a house you no longer live in, has begun showing only your hands. The hands —',
+    o: [
+      { t: 'Are doing something patient and small and not quite legal.', s: ['HUBRIS','VOID'] },
+      { t: 'Are mine, but at an age I have not yet reached.', s: ['TIME','FLESH'] },
+      { t: 'Are signing a name I do not have permission to use.', s: ['HUBRIS','ECHO'] },
+      { t: 'Are exactly the position they make when I am about to receive bad news.', s: ['FLESH','ECHO'] },
+    ]
+  },
+  {
+    q: 'You discover, on your skin, a small mark you do not remember acquiring. It is shaped like —',
+    o: [
+      { t: 'A letter in an alphabet I have nearly seen.', s: ['HUBRIS','VOID'] },
+      { t: 'A constellation that does not yet exist.', s: ['TIME','HUBRIS'] },
+      { t: 'The outline of a continent that has not yet drifted.', s: ['TIME','VOID'] },
+      { t: 'A small intentional bite, with the wrong number of teeth.', s: ['FLESH','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Your reflection has stopped blinking. It is still polite about it. You —',
+    o: [
+      { t: 'Blink for it, in increasing patterns of three.', s: ['FLESH','TIME'] },
+      { t: 'Begin closing my eyes during eye contact, with strangers, in earnest.', s: ['VOID','ECHO'] },
+      { t: 'Photograph it. The photograph blinks. The reflection does not.', s: ['VOID','HUBRIS'] },
+      { t: 'Whisper, very specifically, a number it cannot have.', s: ['HUBRIS','ECHO'] },
+    ]
+  },
+  {
+    q: 'An object you owned as a child has reappeared in your possession. It is —',
+    o: [
+      { t: 'Slightly too clean.', s: ['VOID','FLESH'] },
+      { t: 'Repaired, perfectly, where I never repaired it.', s: ['TIME','HUBRIS'] },
+      { t: 'Warm. Inexplicably warm.', s: ['FLESH','VOID'] },
+      { t: 'Still inside the box, which is now my handwriting.', s: ['TIME','ECHO'] },
+    ]
+  },
+  {
+    q: 'Pick the worst thing that could be true about your name:',
+    o: [
+      { t: 'It is mine on loan. The lender has not yet introduced themselves.', s: ['HUBRIS','TIME'] },
+      { t: 'It is plural. There are others. They are coordinating.', s: ['ECHO','HUBRIS'] },
+      { t: 'It is the answer to a question I have not yet been asked.', s: ['TIME','HUBRIS'] },
+      { t: 'It is a placeholder, and the actual name is queued up, alphabetically.', s: ['VOID','ECHO'] },
+    ]
+  },
+  {
+    q: 'You begin to suspect that you are not the protagonist. The first piece of evidence is —',
+    o: [
+      { t: 'The cameras, when present, focus slightly past me.', s: ['ECHO','VOID'] },
+      { t: 'My biography, when written, will need a footnote, not a chapter.', s: ['TIME','ECHO'] },
+      { t: 'Rooms continue, audibly, after I leave them.', s: ['VOID','HUBRIS'] },
+      { t: 'Strangers ask me, very kindly, who I am for.', s: ['FLESH','VOID'] },
+    ]
+  },
+  {
+    q: 'A voice on the other end of every silent room has begun, faintly, to say —',
+    o: [
+      { t: 'Wait.', s: ['VOID','HUBRIS'] },
+      { t: 'Almost.', s: ['TIME','VOID'] },
+      { t: 'You should not have made it this far.', s: ['HUBRIS','VOID'] },
+      { t: 'We are very pleased.', s: ['ECHO','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'A letter you wrote, sealed, and intended to open later — you find, today, in the pocket of a coat you have never owned. You —',
+    o: [
+      { t: 'Open it. The handwriting is faster than mine.', s: ['HUBRIS','TIME'] },
+      { t: 'Re-seal it, in the same place, in a coat I do own.', s: ['TIME','FLESH'] },
+      { t: 'Read only the salutation and put it down. The salutation is in my voice.', s: ['ECHO','VOID'] },
+      { t: 'Burn it, slowly. The smoke is the wrong colour for paper.', s: ['VOID','HUBRIS'] },
+    ]
+  },
+  {
+    q: 'Your last act, you suspect — a variation, to be sure — will be —',
+    o: [
+      { t: 'A name, mispronounced, on purpose, for the first and only time.', s: ['ECHO','VOID'] },
+      { t: 'A door, half-opened, then left ajar, then forgotten by everyone present.', s: ['VOID','HUBRIS'] },
+      { t: 'A small, precise gesture nobody present will understand.', s: ['FLESH','ECHO'] },
+      { t: 'The exact opposite of the thing I have been planning all my life.', s: ['HUBRIS','TIME'] },
+    ]
+  },
+];
+
+// Archetypes keyed by sorted pair of dominant traits.
+// Each: name, palette (two hex), geometry signature, prose, demise.
+const ARCHETYPES = {
+  'HUBRIS|VOID': {
+    name: 'The Locksmith of the Final Door',
+    colors: [0x4a2bff, 0xff66e0],
+    sig: { freq: 1.4, amp: 0.35, twist: 0.5 },
+    prose: 'You are pulled toward thresholds the way water is pulled toward a drain — without theatre, without resistance, with the small dignified <em>click</em> of something being completed. You believe, quietly, that <em>somewhere</em> there is a door whose only job is to be opened by you, and that the door, in turn, has been quietly rehearsing its own opening, all of your life, in a language nobody has noticed.',
+    demise: 'You pick the lock on the last door. The lock picks you <em>back</em> — not metaphorically, mechanically — and the mechanism is now turning, slowly, in something that used to be your name. From inside the door, a small voice (yours, but earlier, much earlier, before you had learned the word "inside") is asking who is there. You answer. The door clicks shut from the wrong side. You become the tumbler. You become the spring. You become, at last, the small piece of bent wire that does not fit any other lock in any other room in any other universe, but is, here, perfect.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>fingertips</em> are taken first — still picking, century-deep, into a keyway that has begun to think. Your hands forget the rest of you and stay on the door. Your wrists are filed as evidence. Your <em>spine</em> is parsed, vertebra by vertebra, and shelved alphabetically among the door’s interior. Your eyes are issued as peepholes to a room that nobody will live in. Your <em>breath</em> is converted to the small puff of air a key makes when it is finally turned. The last fragment of you to dissolve is the small surprised part of your <em>soul</em> that, somewhere near the end, realises it has been the key all along — and that the door, very politely, was never going to be the door.'
+  },
+  'HUBRIS|FLESH': {
+    name: 'The Gardener of Hungry Names',
+    colors: [0xff3a6a, 0xffd166],
+    sig: { freq: 2.1, amp: 0.4, twist: 0.2 },
+    prose: 'You plant things. Words, mostly. Names. You tend them as if they could be harvested. They can. You suspect, somewhere under the lung, that the garden has been growing toward <em>you</em> rather than away — that every name you have ever spoken aloud is, somewhere, an heirloom variety, deeply rooted, and that the gardener is, secretly, the soil.',
+    demise: 'On a windless evening your signature blooms. It eats the hand that drew it, then the arm, then the small biography that the arm was attached to. The garden grows in your handwriting now — your loops become tendrils, your dots become buds. Bees of an unknown species pollinate your pronouns. Somewhere there is a garden flowering in cursive, and a gardener inside one of its petals, very politely still smiling, still naming things that are already named, in a voice the garden has begun to use as its weather.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>spine</em> opens first, blooming inward like a fern uncurling in time-lapse, vertebra by vertebra into fronds. Your breath is harvested as a kind of <em>pollen</em>, and the small things that drink it become much larger and considerably hungrier. Your <em>marrow</em> is decanted into seed-coats and planted across a continent you will never be told the name of. Your <em>blood</em> is bottled and aged into the kind of wine that tastes like the inside of a vowel. Your <em>soul</em> — last, smallest, intensely sweet — is the <em>fruit</em>, and there is no mouth large enough to eat it, so it ripens, perfectly, in place, forever, attracting things from much further away than the garden has fences for.'
+  },
+  'HUBRIS|TIME': {
+    name: 'The Diplomat to Things That Should Not Speak',
+    colors: [0x6c5cff, 0x00e5ff],
+    sig: { freq: 1.8, amp: 0.28, twist: 0.7 },
+    prose: 'You translate. Even when you are not translating, your face is translating. You believe — with the soft, fatal confidence of a child holding a lit match — that everything can be talked to, given enough patience and the correct vowels. You have noticed, in private, that certain silences in certain rooms <em>answer</em>, and you have not told anyone, because you are saving the conversation for later, when you are alone, and ready, and very brave.',
+    demise: 'You broker peace with a grammar no human mouth was issued. Mid-treaty, in front of witnesses with the wrong number of eyes, you are <em>conjugated</em>. Your given name is parsed into a particle of disagreement. Your spoken name is translated into the sound a door makes when it is being convinced. You exist now as a subordinate clause in a sentence still being spoken, very slowly, by something that has never blinked, in a language that is not so much spoken as <em>maintained</em>, and your final fluency is the realisation that you were never the diplomat — you were the agreement.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>tongue</em> is conjugated past your throat and continues, alone, in a tense your body cannot host. Your hands begin to <em>mean</em> rather than do — and the things they mean begin to do, in turn, what the hands used to. Your bones decline into noun-cases no anatomist has filed: ablative for the femur, vocative for the jaw. Your <em>blood</em> becomes a footnote in a treaty between two continents that have not met. Your <em>soul</em> is reformed as a single particle of <em>grammar</em> — a tiny untranslatable word that means "yes, in advance, with regret" — and is shelved, alphabetised, between two sounds you could not pronounce in any tense, in a library that does not contain a single human voice.'
+  },
+  'ECHO|HUBRIS': {
+    name: 'The Witness to the Last Argument',
+    colors: [0xffb86b, 0xff5a7a],
+    sig: { freq: 1.2, amp: 0.32, twist: 0.4 },
+    prose: 'You are an audience that produces speakers. People become loud and certain <em>near</em> you, against you, for you, in your honour, in your absence. You suspect, in your kinder moments, that the universe is settling something through your eyes — that you have been quietly drafted into a long, important silence, and that your role is to be exquisitely, terminally noticed.',
+    demise: 'You attend the final argument — between being and not-being — as their preferred witness. The chairs are upholstered with patience. The lighting is generous. You take notes. The argument is won, decisively, by the side that <em>points out</em>, with the soft authority of a clinician, that you are not in the room and never have been; that the chair you appear to be sitting on has, in fact, been empty since before chairs; that the notes you appear to be taking are being written in by the room itself, around you, in a hand that is yours but predates you. The verdict is unanimous. The chair is folded. The notes remain. You do not.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>attention</em> is extracted first — gently, with consent, with paperwork. Then the memory of the room. Then the body that was in the room. Then the corridor that led to the room, and the building it was in, and the city that contained the building, and the small affectionate way a friend once pronounced your <em>name</em>. Your eyes are issued elsewhere, as windows, in a structure nobody will live in. Your <em>blood</em> is reissued as the kind of red used in courtroom diagrams. The last fragment of your <em>soul</em> to dissolve is the small attentive part that was, very professionally, about to write down its own dissolving — and which, at the very last second, gets distracted by something quiet across the room.'
+  },
+  'FLESH|VOID': {
+    name: 'The Pilot of the Inverted Sky',
+    colors: [0x1c7cff, 0xbfb4ff],
+    sig: { freq: 1.1, amp: 0.42, twist: 0.8 },
+    prose: 'Your body is a vehicle you do not entirely trust the maps of. You are drawn — not toward heights or depths exactly — but toward <em>undersides</em>. The back of clouds. The throat of music. The other side of a kiss. You have, on quiet nights, looked up and felt that the sky was looking up <em>at you</em> through the floor, very politely, with the patience of an inverted sea.',
+    demise: 'You fly into the underside of the sky and find it has weather of its own — a small private storm system, named after you in advance, that has been waiting many years for an aircraft small enough to enter it. Your craft is folded, gently, into a sentence no one will ever read aloud, in a meteorological language that has only one mood: <em>inevitable</em>. Somewhere a meteorologist describes, with mounting unease, a small permanent cloud shaped exactly like a person waving. She does not finish the report. The cloud does not stop waving.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>altitude</em> becomes literal — you are misfiled, on the planet’s record, as a pressure system. Your <em>blood</em> precipitates as a thin permanent shower over a country you never quite reached, where farmers begin growing a crop that nobody has named, that tastes faintly of your laugh. Your <em>bones</em> are reclassified as a low-pressure region. Your name evaporates first; your face last. Your <em>soul</em> condenses on a window in a house you never lived in, in a country whose language you never learned, and slides down without leaving a track, but with a small permanent humidity in the room behind the glass.'
+  },
+  'TIME|VOID': {
+    name: 'The Curator of Living Dreams',
+    colors: [0x9d8cff, 0x2a1f4a],
+    sig: { freq: 1.6, amp: 0.22, twist: 0.55 },
+    prose: 'You preserve. You archive. You stop things from being lost, even things that <em>wanted</em> to be. You are the kind of person who notices a room going quiet and writes the quiet down so it can be admired later, by yourself, by no one. You suspect, sometimes, that your great work is not so much made <em>by</em> you as <em>around</em> you — that you are the negative space the museum has chosen.',
+    demise: 'You complete the exhibit. The exhibit is <em>you</em>. The ribbon is cut by something with too many hands and not enough wrists. You spend the rest of forever walking through your own gallery, recognising nothing, recognised by nothing, your footsteps already labelled, your breathing already catalogued, the placards politely refusing to confirm whether you were ever here at all. Each room is the room before, slightly aged. There is a gift shop. The gift shop sells small replicas of you in resin, in your handwriting. You buy one. The transaction is, of course, free.',
+    unmaking: '<strong>Of you</strong>, exactly: your <em>skin</em> becomes its own placard, in your own handwriting, in a language that is yours but slightly outdated. Your <em>bones</em> are catalogued and lent to a wing nobody visits, for an exhibit nobody opens. Your breath is sealed in a vitrine, labelled <em>"early period"</em>, with an asterisk and a careful provenance. Your <em>blood</em> is reduced into the kind of ink used for very polite addenda. Your eyes are reframed and rehung in better light. Your <em>soul</em> is reissued as the velvet rope between the room and the room — forever in the present participle of the verb <em>to preserve</em>, forever stopping nobody from entering nothing.'
+  },
+  'ECHO|VOID': {
+    name: 'The Cartomancer Who Drew Themselves',
+    colors: [0xb9a6ff, 0x12081e],
+    sig: { freq: 1.3, amp: 0.3, twist: 0.6 },
+    prose: 'You read futures with the back of your hand. You read pasts in the same gesture. You suspect, with a tenderness that frightens those near you, that the deck contains <em>your card</em> — that there is, somewhere in the seventy-eight, one named after you in a script no one will ever exactly transcribe — and that it is the only one you will ever fail to draw, because to draw it would be to turn it, and to turn it would be to <em>read</em> it.',
+    demise: 'You shuffle. You shuffle again. The card you have been avoiding rises gently, of its own accord, to the top of the deck — like a body in deep water that has decided to be found. You turn it. It is <em>you</em>, turning a card. The card is you, turning a card. The card the card is turning is you, turning a card. The recursion is graceful. The recursion is patient. The recursion is, somewhere around the fourth iteration, finally <em>read</em>. It does not end so much as <em>fold</em> — page upon page, you upon you, into a small unopenable square that sits on the table for everybody to politely decline to take.',
+    unmaking: '<strong>Of you</strong>, exactly: you fold along a <em>crease</em> you cannot locate, that has been waiting in your back since before you had a back. Your body becomes a face-card; your face becomes a back. Your <em>fingerprints</em> are reprinted as a suit nobody has named — a fifth suit, between cups and swords, that costs nothing and ends sentences. Your <em>blood</em> becomes ink and is dispensed, drop by drop, into other people’s readings. Your <em>soul</em> is shuffled into the deck and dealt outward, infinitely, to no hand, in a parlour that nobody will ever finish entering, by a dealer whose face is yours when you finally look up.'
+  },
+  'FLESH|TIME': {
+    name: 'The Inheritor of an Empty Crown',
+    colors: [0xffd166, 0x4a1a1a],
+    sig: { freq: 0.9, amp: 0.36, twist: 0.3 },
+    prose: 'You carry things you were never given. Posture. Vocabulary. The exact shape of a grief that wasn’t yours but <em>fit</em>. You suspect a coronation is approaching — that the long, dignified queue of moments you have been politely refusing has been, all along, the very lineage you are about to inherit — and that your only job, when it arrives, will be to look unsurprised.',
+    demise: 'You are crowned. The crown is heavy — not with gold, but with every life you almost lived. It is forged of <em>almosts</em>. It settles, and the settling is the sound of a hundred small doors closing inside you. You bow. Outside, the bells ring in a city you never asked for. Inside, your <em>spine</em> is reissued as the throne. Your <em>jaw</em> becomes the gavel. Your last breath is collected in a small ceremonial vial, sealed, and added to the regalia. The crown remains. You do not. Somewhere, a long line of unborn heirs files politely past an empty throne, taking turns gently lifting the crown an inch, marvelling at the weight, putting it down, walking on.',
+    unmaking: '<strong>Of you</strong>, exactly: you go <em>heavy</em> first, then <em>hollow</em>, then <em>shared</em>. Your weight is redistributed across every life you almost lived; they all walk slightly slower, now, with you quietly inside them. Your <em>bones</em> become a measurement nobody takes. Your <em>blood</em> is decanted into a long ceremonial line of small glass vessels, none of which will ever be opened, but each of which is, somewhere, on a shelf, in a room with no door. Your <em>soul</em> is a small additional gravity in a kingdom that does not know it is governed — and which begins, without explanation, to write better poetry, to stand straighter, to grieve more accurately, in honour of nobody it can name.'
+  },
+  'ECHO|FLESH': {
+    name: 'The Surgeon Who Operates on Mirrors',
+    colors: [0xff5a7a, 0xfff0d6],
+    sig: { freq: 2.4, amp: 0.26, twist: 0.25 },
+    prose: 'You correct things. Faces, mostly. The way a sentence sits on a mouth. The way a room is <em>wearing</em> itself. You believe, in a way that has never been disproven to you, that you can make anything <em>more itself</em> with a small, decisive incision. You have noticed, lately, that mirrors all over your house have been keeping slightly different time, and that your own reflection has begun, in private, to <em>blink first</em>.',
+    demise: 'You make a final, perfect cut in a reflection — a flawless arc along the cheekbone of an image that is not, strictly speaking, alive. The reflection, however, was always honest about being the original. The reflection requires a corresponding <em>stitch</em> in you. You cannot reach the wound. Nobody can — though several people, over the next quiet hour, very politely try. You become very still, in two places at once, watching yourself watch yourself <em>unspool</em>, the thread coming out somewhere above the collarbone in the room and somewhere below the same collarbone in the glass, where a small surgical hand, hands you do not recognise, is doing what it has been doing for as long as you have been looking up.',
+    unmaking: '<strong>Of you</strong>, exactly: the wound in the reflection deepens, asymmetrically. Your <em>skin</em> learns to imitate it and begins, slowly, to teach the rest of you. Your body opens along a <em>seam</em> that was always there, very politely, and unspools — first the muscles, then the nerves listening to themselves leave, then the small private <em>punctuation marks</em> your spine had been using to remember its own posture. Your <em>blood</em> becomes a thread fine enough to mend a sentence with. Your <em>tongue</em> ties a small precise knot in the air and does not come out. Your <em>soul</em> is the last suture: a single, very long surgical thread that no living hand will ever tie off, that begins, somewhere far away, to be used to mend a mirror you have never personally seen.'
+  },
+  'ECHO|TIME': {
+    name: 'The Composer for an Audience of One God',
+    colors: [0xffb86b, 0xb9a6ff],
+    sig: { freq: 1.5, amp: 0.34, twist: 0.45 },
+    prose: 'Everything you make has a hidden recipient. You write to be overheard by something <em>specific and very old</em>. You are <em>good</em> at it — uncomfortably good — and you suspect, in the marrow, that you have been answered, more than once, in dreams you do not bring home. Your handwriting is calmer when you write to it. Your breathing is slower. There is a small room inside your work that has been swept, candle-lit, and aired out for an arrival you cannot officially confirm.',
+    demise: 'The encore is granted. The applause is real, and personal, and on fire — a private fire, your fire, tuned to the precise harmonic of your name. Each clap removes one note of you, very tenderly. You play through it. To stop would be ungrateful. The acoustics of the hall are excellent: they hold your final, very high E for nearly four full breaths after your throat has been retired. The piece finishes you exactly as you finish the piece. Then there is a long, considered silence — the kind audiences only give to something they have already been listening to for centuries — and then the encore is encored.',
+    unmaking: '<strong>Of you</strong>, exactly: each <em>finger</em> is a note, each <em>rib</em> a measure, the <em>tongue</em> a coda. Your body is performed and applauded out of existence one bar at a time, in front of an audience of one with a great many ears. Your <em>blood</em> becomes the slow vibrato of a held E. Your <em>marrow</em> is dissolved into the long resonant pause between the third and fourth movements. Your eyes are darkened down, like house lights. Your <em>soul</em>, last, plays the silence <em>between</em> the bars — and the silence, after one perfect held beat, is also clapped away by hands you cannot count. You are not buried; you are <em>finished</em>. The programme notes will say it took longer than expected and was, on balance, worth it.'
+  }
+};
+
+function archetypeFor(scores) {
+  // Sort traits by score desc; pick top two and build a sorted key.
+  const entries = TRAITS.map(t => [t, scores[t] || 0]);
+  entries.sort((a,b) => b[1] - a[1]);
+  const top = [entries[0][0], entries[1][0]].sort();
+  const key = top.join('|');
+  return ARCHETYPES[key] || ARCHETYPES['HUBRIS|VOID'];
+}
+
+// =============================================================
+//  THREE.JS SCENE
+// =============================================================
+const canvas = document.getElementById('canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.7;
+renderer.setClearColor(0x040208, 1);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x040208, 0.018);
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(0, 0, 6);
+
+// ---------- shared GLSL noise ----------
+const NOISE_GLSL = `
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0);
+  const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy));
+  vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz);
+  vec3 l=1.0-g;
+  vec3 i1=min(g.xyz,l.zxy);
+  vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx;
+  vec3 x2=x0-i2+C.yyy;
+  vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857;
+  vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z);
+  vec4 x_=floor(j*ns.z);
+  vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy;
+  vec4 y=y_*ns.x+ns.yyyy;
+  vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy);
+  vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0;
+  vec4 s1=floor(b1)*2.0+1.0;
+  vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy;
+  vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x);
+  vec3 p1=vec3(a0.zw,h.y);
+  vec3 p2=vec3(a1.xy,h.z);
+  vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x;p1*=norm.y;p2*=norm.z;p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0);
+  m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+float fbm(vec3 p){
+  float v=0.0; float a=0.5; vec3 q=p;
+  for(int i=0;i<5;i++){ v+=a*snoise(q); q*=2.02; a*=0.5; }
+  return v;
+}
+`;
+
+// ---------- NEBULA BACKGROUND (inverted sphere) ----------
+const nebUniforms = {
+  uTime: { value: 0 },
+  uColorA: { value: new THREE.Color(0x040210) },
+  uColorB: { value: new THREE.Color(0x150a36) },
+  uColorC: { value: new THREE.Color(0x4a2210) },
+  uIntensity: { value: 0.22 }
+};
+const nebMat = new THREE.ShaderMaterial({
+  uniforms: nebUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  vertexShader: `
+    varying vec3 vDir;
+    void main(){
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vDir;
+    uniform float uTime;
+    uniform vec3 uColorA;
+    uniform vec3 uColorB;
+    uniform vec3 uColorC;
+    uniform float uIntensity;
+    ${NOISE_GLSL}
+    void main(){
+      vec3 d = normalize(vDir);
+      float t = uTime * 0.015;
+      float n1 = fbm(d * 1.8 + vec3(t, -t*0.5, t*0.7));
+      float n2 = fbm(d * 4.0 + vec3(-t*0.6, t, -t*0.4) + n1);
+      float nebula = smoothstep(0.0, 1.0, n1*0.6 + n2*0.4 + 0.3);
+      vec3 col = mix(uColorA, uColorB, nebula);
+      col = mix(col, uColorC, pow(max(n2,0.0), 3.0) * 0.35);
+      col *= uIntensity + nebula * 0.18;
+      // tiny crisp stars added AFTER the brightness clamp so they stay sharp
+      float starField = step(0.992, fract(sin(dot(floor(d*420.0), vec3(12.9898,78.233,45.164))) * 43758.5453));
+      col += vec3(starField) * 0.95;
+      float dust = step(0.972, fract(sin(dot(floor(d*1400.0), vec3(31.41,27.18,11.0))) * 1234.5678));
+      col += vec3(dust) * 0.28;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const nebula = new THREE.Mesh(new THREE.SphereGeometry(80, 64, 48), nebMat);
+nebula.renderOrder = -10;
+scene.add(nebula);
+
+// ---------- THE ENTITY (central morphing icosahedron) ----------
+const entityGeo = new THREE.IcosahedronGeometry(0.75, 64);
+const entityUniforms = {
+  uTime:      { value: 0 },
+  uAmplitude: { value: 0.32 },
+  uFrequency: { value: 1.5 },
+  uTwist:     { value: 0.4 },
+  uPulse:     { value: 0 },
+  uColorA:    { value: new THREE.Color(0xff7a4a) },
+  uColorB:    { value: new THREE.Color(0x6c5cff) },
+};
+const entityMat = new THREE.ShaderMaterial({
+  uniforms: entityUniforms,
+  transparent: false,
+  vertexShader: `
+    uniform float uTime;
+    uniform float uAmplitude;
+    uniform float uFrequency;
+    uniform float uTwist;
+    uniform float uPulse;
+    varying vec3 vWorldNormal;
+    varying vec3 vWorldPos;
+    varying float vDisplace;
+    varying vec3 vLocalPos;
+    ${NOISE_GLSL}
+    vec3 twist(vec3 p, float k){
+      float c = cos(k*p.y + uTime*0.3);
+      float s = sin(k*p.y + uTime*0.3);
+      mat2 m = mat2(c,-s,s,c);
+      p.xz = m*p.xz;
+      return p;
+    }
+    void main(){
+      vec3 p = position;
+      p = twist(p, uTwist);
+      float n = fbm(p*uFrequency + uTime*0.18);
+      float pulseW = sin(uTime*1.8)*0.5+0.5;
+      float disp = n * uAmplitude * (1.0 + uPulse*1.5);
+      p += normal * disp;
+      vDisplace = n;
+      vLocalPos = p;
+      vec4 wp = modelMatrix * vec4(p,1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    uniform float uPulse;
+    uniform vec3 uColorA;
+    uniform vec3 uColorB;
+    varying vec3 vWorldNormal;
+    varying vec3 vWorldPos;
+    varying float vDisplace;
+    varying vec3 vLocalPos;
+    void main(){
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float ndv = max(0.0, dot(V, normalize(vWorldNormal)));
+      float fres = pow(1.0 - ndv, 2.0);
+      float mixV = clamp(vDisplace*0.6 + 0.5, 0.0, 1.0);
+      vec3 base = mix(uColorA, uColorB, mixV);
+      vec3 rim  = mix(uColorB, vec3(1.0), 0.25) * fres * 0.55;
+      vec3 col = base * (0.45 + ndv * 0.3) + rim;
+      // pulsing core glow — kept under 1.0 channel max
+      col += uPulse * (uColorB + uColorA) * 0.18;
+      // subtle iridescent shimmer
+      col.r += sin(uTime*2.3 + vDisplace*9.0) * 0.05;
+      col.b += cos(uTime*1.7 + vDisplace*7.0) * 0.05;
+      col.g += sin(uTime*1.1 + vLocalPos.y*4.0) * 0.04;
+      // inner darkness near deep folds
+      col *= 0.7 + smoothstep(-0.6, 0.6, vDisplace) * 0.5;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const entity = new THREE.Mesh(entityGeo, entityMat);
+entity.position.set(0, -2.2, -1.5);
+scene.add(entity);
+
+// inner core (smaller, hotter)
+const coreUniforms = {
+  uTime: { value: 0 },
+  uColor: { value: new THREE.Color(0xffd8a0) },
+  uPulse: { value: 0 }
+};
+// will get position synced to entity below
+const core = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(0.55, 24),
+  new THREE.ShaderMaterial({
+    uniforms: coreUniforms,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `
+      uniform float uTime;
+      varying vec3 vN;
+      ${NOISE_GLSL}
+      void main(){
+        vec3 p = position;
+        float n = snoise(p*3.0 + uTime*0.4);
+        p += normal * n * 0.12;
+        vN = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uPulse;
+      varying vec3 vN;
+      void main(){
+        float f = pow(1.0 - abs(vN.z), 2.0);
+        vec3 c = uColor * (0.35 + f*0.6 + uPulse*0.5);
+        gl_FragColor = vec4(c, 0.5);
+      }
+    `
+  })
+);
+core.position.y = -1.4;
+// core removed from scene — was stacking additively with helix and washing out the center
+// scene.add(core);
+
+// ---------- ORBITAL RINGS (torus knots, transparent shader) ----------
+const rings = [];
+const ringConfigs = [
+  { r: 2.4, p: 2, q: 3, tube: 0.012, color: 0xffb86b, speed: 0.18 },
+  { r: 2.9, p: 3, q: 5, tube: 0.010, color: 0xb9a6ff, speed: -0.12 },
+  { r: 3.6, p: 5, q: 4, tube: 0.008, color: 0xff5a7a, speed: 0.08 },
+];
+for (const cfg of ringConfigs) {
+  const geo = new THREE.TorusKnotGeometry(cfg.r, cfg.tube, 280, 12, cfg.p, cfg.q);
+  const mat = new THREE.MeshBasicMaterial({
+    color: cfg.color,
+    transparent: true,
+    opacity: 0.25,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    fog: false
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = Math.random() * Math.PI;
+  mesh.rotation.y = Math.random() * Math.PI;
+  mesh.userData.speed = cfg.speed;
+  scene.add(mesh);
+  rings.push(mesh);
+}
+
+// ---------- FLOATING SHARDS (icosahedra / octahedra / tetrahedra orbiting) ----------
+const shards = [];
+const shardUniformPool = [];
+const SHARD_COUNT = 42;
+const shardShader = {
+  vertex: `
+    uniform float uTime;
+    uniform float uAmp;
+    uniform float uFreq;
+    varying vec3 vN;
+    varying vec3 vWp;
+    varying float vD;
+    ${NOISE_GLSL}
+    void main(){
+      vec3 p = position;
+      float n = snoise(p * uFreq + uTime * 0.5);
+      p += normal * n * uAmp;
+      vD = n;
+      vec4 wp = modelMatrix * vec4(p,1.0);
+      vWp = wp.xyz;
+      vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragment: `
+    uniform float uTime;
+    uniform vec3 uColorA;
+    uniform vec3 uColorB;
+    varying vec3 vN;
+    varying vec3 vWp;
+    varying float vD;
+    void main(){
+      vec3 V = normalize(cameraPosition - vWp);
+      float ndv = max(0.0, dot(V, normalize(vN)));
+      float f = pow(1.0 - ndv, 1.8);
+      vec3 base = mix(uColorA, uColorB, vD*0.5+0.5);
+      // strong face shading from view dot
+      vec3 col = base * (0.85 + ndv * 0.6);
+      // bright rim adds on silhouette
+      col += mix(uColorB, vec3(1.0), 0.5) * f * 1.2;
+      // pulse shimmer
+      col += sin(uTime*2.0 + vD*8.0) * 0.04;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+};
+function makeShard(i){
+  const types = ['ico','oct','tet','dod'];
+  const type = types[i % types.length];
+  let geo;
+  const size = 0.28 + Math.random() * 0.55;
+  if (type === 'ico') geo = new THREE.IcosahedronGeometry(size, 1);
+  else if (type === 'oct') geo = new THREE.OctahedronGeometry(size, 0);
+  else if (type === 'tet') geo = new THREE.TetrahedronGeometry(size, 0);
+  else geo = new THREE.DodecahedronGeometry(size, 0);
+
+  const palette = [
+    [0xffb86b, 0x6c5cff],
+    [0xff5a7a, 0xffd166],
+    [0xb9a6ff, 0x4a2bff],
+    [0x00e5ff, 0xff66e0],
+    [0xfff0d6, 0xff7a4a],
+  ];
+  const [a,b] = palette[i % palette.length];
+  const uniforms = {
+    uTime: { value: 0 },
+    uAmp:  { value: 0.1 + Math.random() * 0.18 },
+    uFreq: { value: 2.0 + Math.random() * 3.0 },
+    uColorA: { value: new THREE.Color(a) },
+    uColorB: { value: new THREE.Color(b) },
+  };
+  shardUniformPool.push(uniforms);
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: shardShader.vertex,
+    fragmentShader: shardShader.fragment,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  // orbit params — keep them mostly between camera (z=6) and entity (z=0)
+  // so they sweep visibly across the foreground.
+  mesh.userData = {
+    radius: 2.4 + Math.random() * 4.8,
+    speed:  (Math.random() * 0.45 + 0.08) * (Math.random() < 0.5 ? -1 : 1),
+    phase:  Math.random() * Math.PI * 2,
+    tilt:   (Math.random() - 0.5) * 0.9,
+    bob:    Math.random() * 2.0,
+    spin:   new THREE.Vector3(Math.random()*0.9-0.45, Math.random()*0.9-0.45, Math.random()*0.9-0.45),
+    rOff:   (Math.random() - 0.5) * 0.9,
+    yOff:   (Math.random() - 0.5) * 3.0,
+  };
+  scene.add(mesh);
+  shards.push(mesh);
+}
+for (let i = 0; i < SHARD_COUNT; i++) makeShard(i);
+
+// ---------- MONOLITH RING (thin tall obelisks circling) ----------
+const monoliths = [];
+const MONO_COUNT = 14;
+const MONO_RADIUS = 7.5;
+for (let i = 0; i < MONO_COUNT; i++) {
+  const h = 0.9 + Math.random() * 1.4;
+  const geo = new THREE.BoxGeometry(0.08, h, 0.08);
+  const mat = new THREE.MeshBasicMaterial({
+    color: i % 2 === 0 ? 0xffd6a8 : 0xbfb4ff,
+    transparent: true,
+    opacity: 0.7,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  const angle = (i / MONO_COUNT) * Math.PI * 2;
+  m.position.set(Math.cos(angle) * MONO_RADIUS, (Math.random()-0.5) * 0.4, Math.sin(angle) * MONO_RADIUS);
+  m.userData = { baseAngle: angle, bob: Math.random() * 6.28 };
+  scene.add(m);
+  monoliths.push(m);
+}
+
+// ---------- HELIX (two intertwined glowing strands of points) ----------
+const HELIX_POINTS = 140;
+function buildHelix(phaseShift, color) {
+  const positions = new Float32Array(HELIX_POINTS * 3);
+  const seeds = new Float32Array(HELIX_POINTS);
+  for (let i = 0; i < HELIX_POINTS; i++) {
+    const t = (i / HELIX_POINTS) - 0.5;
+    const y = t * 4.0;
+    const r = 0.6 + Math.sin(t * 6) * 0.12;
+    const a = t * Math.PI * 8 + phaseShift;
+    positions[i*3]   = Math.cos(a) * r;
+    positions[i*3+1] = y;
+    positions[i*3+2] = Math.sin(a) * r;
+    seeds[i] = i;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  g.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1));
+  const m = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSize: { value: window.devicePixelRatio * 0.9 },
+      uColor: { value: new THREE.Color(color) }
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uSize;
+      varying float vT;
+      void main(){
+        vec3 p = position;
+        p.x += sin(uTime * 0.6 + aSeed * 0.15) * 0.12;
+        p.z += cos(uTime * 0.6 + aSeed * 0.15) * 0.12;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = uSize * (90.0 / -mv.z);
+        vT = 0.5 + 0.5 * sin(uTime * 3.0 + aSeed * 0.4);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying float vT;
+      void main(){
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv);
+        float a = smoothstep(0.5, 0.0, d) * vT;
+        gl_FragColor = vec4(uColor * 0.7, a * 0.6);
+      }
+    `
+  });
+  const pts = new THREE.Points(g, m);
+  scene.add(pts);
+  return pts;
+}
+const helixA = buildHelix(0, 0xffc888);
+const helixB = buildHelix(Math.PI, 0xcdbcff);
+helixA.position.set(0, -2.2, -2.0);
+helixB.position.set(0, -2.2, -2.0);
+
+// ---------- PARTICLES (orbital dust) ----------
+const PARTICLE_COUNT = 6000;
+const pPos = new Float32Array(PARTICLE_COUNT * 3);
+const pSeed = new Float32Array(PARTICLE_COUNT);
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+  const r = 2.5 + Math.random()*22;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(2*Math.random()-1);
+  pPos[i*3]   = r * Math.sin(phi) * Math.cos(theta);
+  pPos[i*3+1] = r * Math.sin(phi) * Math.sin(theta) * 0.55;
+  pPos[i*3+2] = r * Math.cos(phi);
+  pSeed[i] = Math.random();
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+pGeo.setAttribute('aSeed', new THREE.BufferAttribute(pSeed, 1));
+
+const pMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uSize: { value: window.devicePixelRatio * 0.5 },
+    uColor: { value: new THREE.Color(0xfff1d6) }
+  },
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  vertexShader: `
+    attribute float aSeed;
+    uniform float uTime;
+    uniform float uSize;
+    varying float vTwinkle;
+    void main(){
+      vec3 p = position;
+      float t = uTime * (0.05 + aSeed*0.08);
+      float c = cos(t), s = sin(t);
+      mat2 m = mat2(c,-s,s,c);
+      p.xz = m * p.xz;
+      vec4 mv = modelViewMatrix * vec4(p,1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = uSize * (0.6 + aSeed*1.4) * (40.0 / -mv.z);
+      vTwinkle = 0.5 + 0.5 * sin(uTime*2.0 + aSeed*30.0);
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying float vTwinkle;
+    void main(){
+      vec2 uv = gl_PointCoord - 0.5;
+      float d = length(uv);
+      float a = smoothstep(0.5, 0.0, d);
+      a *= vTwinkle;
+      gl_FragColor = vec4(uColor, a*0.45);
+    }
+  `
+});
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+
+// ---------- POSTPROCESSING ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+// very subtle bloom — only the brightest pixels and only a tiny radius
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.05, 0.9);
+composer.addPass(bloom);
+const rgbShift = new ShaderPass(RGBShiftShader);
+rgbShift.uniforms['amount'].value = 0.0008;
+composer.addPass(rgbShift);
+const film = new FilmPass(0.18, false);
+composer.addPass(film);
+composer.addPass(new OutputPass());
+
+// ---------- INTERACTION ----------
+const mouse = new THREE.Vector2(0,0);
+const mouseTarget = new THREE.Vector2(0,0);
+window.addEventListener('mousemove', (e) => {
+  mouseTarget.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouseTarget.y = -((e.clientY / window.innerHeight) * 2 - 1);
+});
+
+// HUD coords
+const hudCoords = document.getElementById('hud-coords');
+function updateHud(){
+  const x = (mouse.x * 14.142).toFixed(2);
+  const y = (mouse.y * 14.142).toFixed(2);
+  hudCoords.textContent = `∴ ${x} / ${y}`;
+}
+
+// ---------- RESIZE ----------
+function onResize(){
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+  bloom.setSize(w, h);
+}
+window.addEventListener('resize', onResize);
+
+// ---------- ANIMATE ----------
+let pulse = 0;
+let targetAmp = 0.32, targetFreq = 1.5, targetTwist = 0.4;
+let revealMode = false;
+let revealT = 0;
+const colA = new THREE.Color(0xff7a4a);
+const colB = new THREE.Color(0x6c5cff);
+const targetColA = new THREE.Color(0xff7a4a);
+const targetColB = new THREE.Color(0x6c5cff);
+
+const clock = new THREE.Clock();
+function tick(){
+  const dt = clock.getDelta();
+  const t  = clock.elapsedTime;
+
+  // mouse smoothing
+  mouse.lerp(mouseTarget, 0.06);
+  updateHud();
+
+  // camera parallax
+  camera.position.x += (mouse.x * 0.8 - camera.position.x) * 0.04;
+  camera.position.y += (mouse.y * 0.5 - camera.position.y) * 0.04;
+  camera.lookAt(0,0,0);
+
+  // entity rotation
+  entity.rotation.y += dt * 0.18;
+  entity.rotation.x += dt * 0.07;
+  core.rotation.y -= dt * 0.5;
+  core.rotation.x += dt * 0.3;
+
+  // pulse decay
+  pulse = Math.max(0, pulse - dt * 0.9);
+  entityUniforms.uPulse.value = pulse;
+  coreUniforms.uPulse.value = pulse;
+
+  // smoothly approach target shader params
+  entityUniforms.uAmplitude.value += (targetAmp  - entityUniforms.uAmplitude.value) * 0.04;
+  entityUniforms.uFrequency.value += (targetFreq - entityUniforms.uFrequency.value) * 0.04;
+  entityUniforms.uTwist.value     += (targetTwist- entityUniforms.uTwist.value)     * 0.04;
+
+  // smoothly approach target colors
+  colA.lerp(targetColA, 0.03);
+  colB.lerp(targetColB, 0.03);
+  entityUniforms.uColorA.value.copy(colA);
+  entityUniforms.uColorB.value.copy(colB);
+
+  // reveal: scale + extra shake
+  if (revealMode) {
+    revealT = Math.min(1, revealT + dt * 0.6);
+    const s = 1 + revealT * 0.5;
+    entity.scale.setScalar(s);
+    entityUniforms.uPulse.value = Math.max(entityUniforms.uPulse.value, revealT * 0.6);
+    bloom.strength = 0.35 + revealT * 0.35;
+    rgbShift.uniforms['amount'].value = 0.0008 + revealT * 0.0025;
+  } else {
+    entity.scale.lerp(new THREE.Vector3(1,1,1), 0.04);
+    bloom.strength += (0.35 - bloom.strength) * 0.04;
+    rgbShift.uniforms['amount'].value += (0.0008 - rgbShift.uniforms['amount'].value) * 0.04;
+  }
+
+  // rings spin
+  for (const r of rings) {
+    r.rotation.x += dt * r.userData.speed;
+    r.rotation.y += dt * r.userData.speed * 0.6;
+  }
+  particles.rotation.y += dt * 0.02;
+
+  // shards orbit + tumble
+  for (const s of shards) {
+    const u = s.userData;
+    const a = u.phase + t * u.speed;
+    const r = u.radius + Math.sin(t * 0.4 + u.phase) * u.rOff;
+    s.position.x = Math.cos(a) * r * Math.cos(u.tilt);
+    s.position.y = u.yOff + Math.sin(t * 0.3 + u.bob) * 1.6 + Math.sin(a) * r * Math.sin(u.tilt) * 0.45;
+    s.position.z = Math.sin(a) * r * Math.cos(u.tilt);
+    s.rotation.x += dt * u.spin.x;
+    s.rotation.y += dt * u.spin.y;
+    s.rotation.z += dt * u.spin.z;
+  }
+  for (const u of shardUniformPool) u.uTime.value = t;
+
+  // monoliths revolve
+  for (const m of monoliths) {
+    const u = m.userData;
+    const a = u.baseAngle + t * 0.08;
+    m.position.x = Math.cos(a) * MONO_RADIUS;
+    m.position.z = Math.sin(a) * MONO_RADIUS;
+    m.position.y = Math.sin(t * 0.6 + u.bob) * 0.45;
+    m.lookAt(0, m.position.y, 0);
+    m.rotateY(Math.PI / 2);
+  }
+
+  // helix rotation + uniforms
+  helixA.rotation.y += dt * 0.4;
+  helixB.rotation.y -= dt * 0.4;
+  helixA.material.uniforms.uTime.value = t;
+  helixB.material.uniforms.uTime.value = t;
+
+  // uniforms
+  entityUniforms.uTime.value = t;
+  coreUniforms.uTime.value = t;
+  nebUniforms.uTime.value = t;
+  pMat.uniforms.uTime.value = t;
+
+  composer.render();
+  requestAnimationFrame(tick);
+}
+tick();
+
+// =============================================================
+//  UI LOGIC
+// =============================================================
+const screens = {
+  title:    document.getElementById('screen-title'),
+  question: document.getElementById('screen-question'),
+  result:   document.getElementById('screen-result'),
+};
+function show(name){
+  for (const k in screens) screens[k].classList.toggle('active', k===name);
+}
+
+const QUESTIONS_PER_RUN = 10;
+function sampleQuestions(n) {
+  const a = QUESTIONS.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a.slice(0, n);
+}
+
+const state = {
+  i: 0,
+  scores: { HUBRIS:0, VOID:0, FLESH:0, TIME:0, ECHO:0 },
+  sampled: [],
+};
+
+function buildProgress(){
+  const box = document.getElementById('q-progress');
+  box.innerHTML = '';
+  for (let i=0;i<QUESTIONS_PER_RUN;i++){
+    const d = document.createElement('div');
+    d.className = 'q-dot';
+    box.appendChild(d);
+  }
+}
+function updateProgress(){
+  const dots = document.querySelectorAll('.q-dot');
+  dots.forEach((d,i) => {
+    d.classList.toggle('done', i < state.i);
+    d.classList.toggle('current', i === state.i);
+  });
+  document.getElementById('q-count').textContent =
+    `Question ${String(state.i+1).padStart(2,'0')} / ${String(QUESTIONS_PER_RUN).padStart(2,'0')}`;
+}
+
+function renderQuestion(){
+  const q = state.sampled[state.i];
+  const qText = document.getElementById('q-text');
+  qText.innerHTML = q.q;
+  const optsBox = document.getElementById('q-options');
+  optsBox.innerHTML = '';
+  const letters = ['A','B','C','D'];
+  q.o.forEach((opt, idx) => {
+    const b = document.createElement('button');
+    b.className = 'q-opt';
+    b.dataset.letter = letters[idx];
+    b.innerHTML = `<span style="opacity:0.6;">${letters[idx]}</span>  ${opt.t}`;
+    b.addEventListener('click', () => choose(idx, b));
+    optsBox.appendChild(b);
+  });
+  updateProgress();
+}
+
+function choose(idx, btn){
+  // disable further clicks
+  document.querySelectorAll('.q-opt').forEach(b => b.style.pointerEvents = 'none');
+  btn.classList.add('chosen');
+
+  // apply scoring
+  const q = state.sampled[state.i];
+  const opt = q.o[idx];
+  state.scores[opt.s[0]] += 2;
+  state.scores[opt.s[1]] += 1;
+
+  // visual mutation
+  pulse = 1.0;
+  targetAmp  = Math.max(0.18, Math.min(0.55, targetAmp + (Math.random()*0.16 - 0.06)));
+  targetFreq = Math.max(0.8,  Math.min(2.6, targetFreq + (Math.random()*0.6  - 0.25)));
+  targetTwist= Math.max(0.0,  Math.min(1.0, targetTwist+ (Math.random()*0.4  - 0.18)));
+  // hue shift toward primary trait color
+  const TRAIT_HUE = {
+    HUBRIS: [0x6c5cff, 0xff66e0],
+    VOID:   [0x1c7cff, 0xbfb4ff],
+    FLESH:  [0xff3a6a, 0xffd166],
+    TIME:   [0xffd166, 0x4a1a1a],
+    ECHO:   [0xffb86b, 0xb9a6ff],
+  };
+  const [a,b] = TRAIT_HUE[opt.s[0]];
+  targetColA.lerp(new THREE.Color(a), 0.45);
+  targetColB.lerp(new THREE.Color(b), 0.45);
+
+  setTimeout(() => {
+    state.i++;
+    if (state.i >= QUESTIONS_PER_RUN) {
+      revealResult();
+    } else {
+      screens.question.style.opacity = '0';
+      setTimeout(() => {
+        renderQuestion();
+        screens.question.style.opacity = '';
+      }, 450);
+    }
+  }, 850);
+}
+
+function revealResult(){
+  const arch = archetypeFor(state.scores);
+  document.getElementById('r-title').textContent = arch.name;
+  document.getElementById('r-prose').innerHTML = arch.prose;
+  document.getElementById('r-demise').innerHTML = arch.demise;
+  document.getElementById('r-unmaking').innerHTML = arch.unmaking;
+
+  // traits bars
+  const traitsBox = document.getElementById('r-traits');
+  traitsBox.innerHTML = '';
+  const maxScore = Math.max(...Object.values(state.scores), 1);
+  TRAITS.forEach(t => {
+    const wrap = document.createElement('div');
+    wrap.className = 'r-trait';
+    wrap.innerHTML = `
+      <div class="r-trait-label">${t}</div>
+      <div class="r-trait-bar"><div class="r-trait-fill" data-pct="${(state.scores[t]/maxScore*100).toFixed(0)}"></div></div>
+    `;
+    traitsBox.appendChild(wrap);
+  });
+
+  // entity transformation
+  targetColA.set(arch.colors[0]);
+  targetColB.set(arch.colors[1]);
+  targetFreq = arch.sig.freq;
+  targetAmp  = arch.sig.amp;
+  targetTwist= arch.sig.twist;
+  revealMode = true;
+  pulse = 1.0;
+
+  show('result');
+  // delay trait bars animation
+  setTimeout(() => {
+    document.querySelectorAll('.r-trait-fill').forEach(el => {
+      el.style.width = el.dataset.pct + '%';
+    });
+  }, 400);
+}
+
+// ---------- WIRE BUTTONS ----------
+buildProgress();
+document.getElementById('btn-begin').addEventListener('click', () => {
+  show('question');
+  state.i = 0;
+  state.scores = { HUBRIS:0, VOID:0, FLESH:0, TIME:0, ECHO:0 };
+  state.sampled = sampleQuestions(QUESTIONS_PER_RUN);
+  renderQuestion();
+});
+document.getElementById('btn-again').addEventListener('click', () => {
+  revealMode = false;
+  revealT = 0;
+  targetColA.set(0xff7a4a);
+  targetColB.set(0x6c5cff);
+  targetAmp = 0.32; targetFreq = 1.5; targetTwist = 0.4;
+  show('title');
+});
+
+// keyboard 1-4 shortcut
+window.addEventListener('keydown', (e) => {
+  if (!screens.question.classList.contains('active')) return;
+  const k = parseInt(e.key, 10);
+  if (k >= 1 && k <= 4) {
+    const btns = document.querySelectorAll('.q-opt');
+    if (btns[k-1]) btns[k-1].click();
+  }
+});
+</script>
+</body>
+</html>
